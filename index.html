@@ -242,6 +242,10 @@ function commitCheck(date){const doc=S.checks[date];saveLocal();
  if(S.db){S.db.doc('checks/'+date).set(doc).catch(()=>setMode('local'))}}
 function toggle(date,key){const doc=Object.assign({steps:{}},S.checks[date]||{});doc.steps=Object.assign({},doc.steps);
  if(doc.steps[key])delete doc.steps[key];else doc.steps[key]=true;S.checks[date]=doc;commitCheck(date);render()}
+function markAll(date,session){const l=stepList(date,session),all=l.every(s=>isDone(date,s.key));const doc=Object.assign({steps:{}},S.checks[date]||{});doc.steps=Object.assign({},doc.steps);
+ l.forEach(s=>{if(all)delete doc.steps[s.key];else doc.steps[s.key]=true});S.checks[date]=doc;commitCheck(date);render()}
+function markBtn(date,session){const l=stepList(date,session),all=l.every(s=>isDone(date,s.key));
+ return h('button',{type:'button',class:'btn sm'+(all?' ghost':' pri'),onclick:()=>markAll(date,session)},all?'Clear all':'Mark all')}
 function setNight(date,r){const doc=Object.assign({steps:{}},S.checks[date]||{});if(r===DEF[parse(date).getDay()])delete doc.night;else doc.night=r;S.checks[date]=doc;commitCheck(date);render()}
 function saveProd(id,patch){S.prods[id]=Object.assign({},S.prods[id]||{},patch);saveLocal();
  if(S.db){S.db.doc('products/'+id).set(S.prods[id]).catch(()=>setMode('local'))}}
@@ -290,10 +294,10 @@ function viewToday(){
   h('div',{class:'stats'},h('div',{class:'stat'},'Morning',h('b',{class:'num'},am.done+'/'+am.total)),h('div',{class:'stat'},'Evening',h('b',{class:'num'},pm.done+'/'+pm.total)),h('div',{class:'stat'},'Streak',h('b',{class:'num'},streak()+' day'+(streak()===1?'':'s'))))));
  if(low.length)root.append(h('button',{type:'button',class:'alert',onclick:()=>{S.tab='stock';render()}},
   h('span',{'aria-hidden':'true'},'!'),h('span',{style:'flex:1'},'Running low: '+low.map(i=>PRODUCTS[i].short).join(', ')),h('span',{class:'tag low'},'Open stock')));
- root.append(h('div',{class:'card stack'},h('div',{class:'lbl'},'Morning'),...stepList(date,'am').map(s=>stepEl(date,s))));
+ root.append(h('div',{class:'card stack'},h('div',{class:'row between'},h('div',{class:'lbl'},'Morning'),markBtn(date,'am')),...stepList(date,'am').map(s=>stepEl(date,s))));
  const swap=h('div',{class:'wraprow',role:'group','aria-label':'Tonight\'s routine'},ORDER.map(k=>h('button',{type:'button',class:'chip','aria-pressed':String(r===k),onclick:()=>setNight(date,k)},ROUT[k].name)));
  const mk=h('button',{type:'button',class:'btn sm',style:'align-self:flex-start',onclick:()=>setNight(date,r==='out'?'basic':'out')},r==='out'?'No makeup today (skip Anua oil)':'Wearing makeup tonight (add Anua oil)');
- root.append(h('div',{class:'card stack'},h('div',{class:'row between'},h('div',{class:'lbl'},'Evening'),h('span',{class:'tag'},ROUT[r].name)),swap,mk,
+ root.append(h('div',{class:'card stack'},h('div',{class:'row between'},h('div',{class:'lbl'},'Evening'),h('span',{class:'tag'},ROUT[r].name),markBtn(date,'pm')),swap,mk,
   ...stepList(date,'pm').map(s=>stepEl(date,s)),h('div',{class:'nightnote'},ROUT[r].note)));
  return root}
 function viewWeek(){
