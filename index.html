@@ -187,10 +187,10 @@ const PRODUCTS={
 const AM=['gel','hada','pep','aes','sun'];
 const ROUT={
  tret:{name:'Tretinoin night',lab:'Tret',steps:['gel',{id:'wait',t:'Wait 20 to 30 minutes',s:'Skin must be completely dry before tretinoin.'},'tret','hada','aes'],
-  note:'No BHA, Anua oil or 6 Peptide tonight. Start slowly: 2 nights a week or whatever your prescriber set. If your skin stings, burns or peels for more than a week, stop and call your prescriber.'},
+  note:'No BHA or 6 Peptide tonight. If you wore makeup, tap the makeup button: Anua oil only removes it, and you still do tretinoin. Start slowly: 2 nights a week or whatever your prescriber set. If your skin stings, burns or peels for more than a week, stop and call your prescriber.'},
  basic:{name:'Basic night',lab:'Basic',steps:['gel','hada','pep','aes'],note:'A rest night from actives.'},
  bha:{name:'BHA night',lab:'BHA',steps:['gel','bha','hada','aes'],note:'Once a week to start. Never on a tretinoin or going-out night. If your skin stings or peels, skip it.'},
- out:{name:'Going-out night',lab:'Out',steps:['anua','gel','hada','aes'],note:'Use this on any night you wear makeup.'}
+ out:{name:'Going-out night',lab:'Out',steps:['anua','gel','hada','aes'],note:'Anua oil first takes off makeup. On a tretinoin night, use the makeup button on that night instead of switching to this routine.'}
 };
 const DEF={1:'tret',2:'basic',3:'bha',4:'tret',5:'out',6:'out',0:'basic'};
 const ORDER=['tret','basic','bha','out'];
@@ -228,7 +228,10 @@ function lowList(){return Object.keys(PRODUCTS).filter(id=>{const s=stock(id);re
 function routineFor(date){return(S.checks[date]&&S.checks[date].night)||DEF[parse(date).getDay()]}
 function stepList(date,session){
  if(session==='am')return AM.map(id=>({key:'am::'+id,id,t:PRODUCTS[id].short==='Sun serum'?'Sun serum SPF 50':PRODUCTS[id].name,kind:'p'}));
- const r=routineFor(date);return ROUT[r].steps.map(s=>typeof s==='string'?{key:'pm:'+r+':'+s,id:s,t:PRODUCTS[s].name,kind:'p'}:{key:'pm:'+r+':'+s.id,id:s.id,t:s.t,s:s.s,kind:'w'})}
+ const r=routineFor(date);const l=ROUT[r].steps.map(s=>typeof s==='string'?{key:'pm:'+r+':'+s,id:s,t:PRODUCTS[s].name,kind:'p'}:{key:'pm:'+r+':'+s.id,id:s.id,t:s.t,s:s.s,kind:'w'});
+ if(makeupOn(date,r))l.unshift({key:'pm:'+r+':anua',id:'anua',t:PRODUCTS.anua.name,kind:'p'});return l}
+function makeupOn(date,r){return (r==='tret'||r==='basic')&&!!(S.checks[date]&&S.checks[date].makeup)}
+function setMakeup(date,v){const doc=Object.assign({steps:{}},S.checks[date]||{});if(v)doc.makeup=true;else delete doc.makeup;S.checks[date]=doc;commitCheck(date);render()}
 function isDone(date,key){return !!(S.checks[date]&&S.checks[date].steps&&S.checks[date].steps[key])}
 function counts(date,session){const l=stepList(date,session);return{done:l.filter(s=>isDone(date,s.key)).length,total:l.length}}
 function dayComplete(date){const a=counts(date,'am'),p=counts(date,'pm');return a.done===a.total&&p.done===p.total}
@@ -296,7 +299,8 @@ function viewToday(){
   h('span',{'aria-hidden':'true'},'!'),h('span',{style:'flex:1'},'Running low: '+low.map(i=>PRODUCTS[i].short).join(', ')),h('span',{class:'tag low'},'Open stock')));
  root.append(h('div',{class:'card stack'},h('div',{class:'row between'},h('div',{class:'lbl'},'Morning'),markBtn(date,'am')),...stepList(date,'am').map(s=>stepEl(date,s))));
  const swap=h('div',{class:'wraprow',role:'group','aria-label':'Tonight\'s routine'},ORDER.map(k=>h('button',{type:'button',class:'chip','aria-pressed':String(r===k),onclick:()=>setNight(date,k)},ROUT[k].name)));
- const mk=h('button',{type:'button',class:'btn sm',style:'align-self:flex-start',onclick:()=>setNight(date,r==='out'?'basic':'out')},r==='out'?'No makeup today (skip Anua oil)':'Wearing makeup tonight (add Anua oil)');
+ const ov=(r==='tret'||r==='basic'),mu=makeupOn(date,r);
+ const mk=h('button',{type:'button',class:'btn sm',style:'align-self:flex-start',onclick:()=>{if(ov)setMakeup(date,!mu);else setNight(date,r==='out'?'basic':'out')}},ov?(mu?'No makeup today (skip Anua oil)':'Wearing makeup tonight (add Anua oil)'):(r==='out'?'No makeup today (skip Anua oil)':'Wearing makeup tonight (add Anua oil)'));
  root.append(h('div',{class:'card stack'},h('div',{class:'row between'},h('div',{class:'lbl'},'Evening'),h('span',{class:'tag'},ROUT[r].name),markBtn(date,'pm')),swap,mk,
   ...stepList(date,'pm').map(s=>stepEl(date,s)),h('div',{class:'nightnote'},ROUT[r].note)));
  return root}
