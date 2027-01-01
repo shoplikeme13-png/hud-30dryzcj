@@ -1,0 +1,92 @@
+/// Calendar and logging rules for the Cycle Log app.
+///
+/// Days are counted from 0000-03-01, so every date the app shows is an unsigned
+/// number. A day's log is a small set of marks: 1 = period, 2 = medicine, 3 = both.
+namespace cyclelog
+
+pub const PERIOD: u32 = 1
+pub const MEDICINE: u32 = 2
+
+/// The day number of a date. `month` is 1 to 12.
+pub fn day_number(year: u32, month: u32, day: u32) -> u32 {
+    let y = if month <= 2 { year - 1 } else { year }
+    let shifted = (month + 9) % 12
+    y * 365 + y / 4 - y / 100 + y / 400 + (shifted * 153 + 2) / 5 + day - 1
+}
+
+/// 0 = Sunday to 6 = Saturday.
+pub fn weekday(number: u32) -> u32 {
+    (number + 3) % 7
+}
+
+/// How many days a month has.
+pub fn month_length(year: u32, month: u32) -> u32 {
+    let next = if month == 12 { day_number(year + 1, 1, 1) } else { day_number(year, month + 1, 1) }
+    next - day_number(year, month, 1)
+}
+
+/// The date shown in a calendar cell (0 = top left), or 0 when the cell is blank.
+pub fn cell_date(year: u32, month: u32, cell: u32) -> u32 {
+    let lead = weekday(day_number(year, month, 1))
+    if cell < lead || cell >= lead + month_length(year, month) { 0 } else { cell - lead + 1 }
+}
+
+/// How many week rows a month needs.
+pub fn week_rows(year: u32, month: u32) -> u32 {
+    (weekday(day_number(year, month, 1)) + month_length(year, month) + 6) / 7
+}
+
+/// Something can be logged once its day has arrived, not before.
+pub fn can_log(number: u32, today: u32) -> bool {
+    number <= today
+}
+
+/// Whether `marks` includes `kind`.
+pub fn has(marks: u32, kind: u32) -> bool {
+    marks / kind % 2 == 1
+}
+
+/// Adds `kind` if it is missing, removes it if it is there. The other kind stays as it was.
+pub fn toggle(marks: u32, kind: u32) -> u32 {
+    if has(marks, kind) { marks - kind } else { marks + kind }
+}
+
+/// Whether a weight in tenths of a pound is believable: 50.0 to 999.9 lb. Catches typing slips.
+pub fn weight_ok(tenths: u32) -> bool {
+    tenths >= 500 && tenths <= 9999
+}
+
+@export("cl_day_number")
+pub fn export_day_number(year: u32, month: u32, day: u32) -> u32 {
+    day_number(year, month, day)
+}
+
+@export("cl_cell_date")
+pub fn export_cell_date(year: u32, month: u32, cell: u32) -> u32 {
+    cell_date(year, month, cell)
+}
+
+@export("cl_week_rows")
+pub fn export_week_rows(year: u32, month: u32) -> u32 {
+    week_rows(year, month)
+}
+
+@export("cl_can_log")
+pub fn export_can_log(number: u32, today: u32) -> bool {
+    can_log(number, today)
+}
+
+@export("cl_has")
+pub fn export_has(marks: u32, kind: u32) -> bool {
+    has(marks, kind)
+}
+
+@export("cl_toggle")
+pub fn export_toggle(marks: u32, kind: u32) -> u32 {
+    toggle(marks, kind)
+}
+
+@export("cl_weight_ok")
+pub fn export_weight_ok(tenths: u32) -> bool {
+    weight_ok(tenths)
+}
