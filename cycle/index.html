@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cycle Log</title>
+<meta name="robots" content="noindex, nofollow, noarchive">
+<!-- Nothing may be sent anywhere: the page can only talk to the site it was loaded from. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#FBF7FA" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#17121C" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#FBF7FA; --cell:#F1EAF0; --fg:#2A1F2E; --muted:#6F6075; --line:#DCCFDB; --panel:#FFFFFF;
+  --pink:#FF7DB8; --on-pink:#3D0A25; --purple:#7A3FE0; --on-purple:#FFFFFF;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#17121C; --cell:#241C2B; --fg:#F4ECF6; --muted:#AD9DB6; --line:#43364D; --panel:#211927;
+  --purple:#8A55F0;
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 Roboto,system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{max-width:520px;min-height:100%;margin:0 auto;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 0}
+header{display:flex;align-items:center;gap:4px;margin-bottom:12px}
+h1{font-size:24px;font-weight:700;margin:0 auto 0 4px;letter-spacing:-.01em}
+.nav{width:48px;height:48px;display:grid;place-items:center;border-radius:50%}
+.nav:disabled{opacity:.3}
+.today{min-height:48px;padding:0 14px;font-weight:600;border-radius:24px}
+.nav:active,.today:active{background:var(--cell)}
+.days,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.days{margin-bottom:6px;text-align:center;font-size:13px;color:var(--muted)}
+.day{height:56px;border-radius:12px;background:var(--cell);display:grid;grid-template-rows:1fr 1fr;place-items:center;
+  font-size:16px;font-variant-numeric:tabular-nums;position:relative}
+.day svg{width:15px;height:15px;margin-top:-4px}
+.day.future{background:none;color:var(--muted)}
+.day.p{background:var(--pink);color:var(--on-pink);font-weight:600}
+.day.m{background:var(--purple);color:var(--on-purple);font-weight:600}
+.day.p.m{background:linear-gradient(var(--pink) 50%,var(--purple) 50%);color:var(--on-pink)}
+.day.p.m svg{color:var(--on-purple);margin-top:0}
+.day.now span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:700}
+.day[aria-pressed=true]{outline:3px solid var(--fg);outline-offset:1px;z-index:1}
+.panel{position:sticky;bottom:0;margin:auto -14px 0;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 16px);
+  background:var(--panel);border-top:1px solid var(--line);border-radius:20px 20px 0 0}
+.gap{height:18px;flex:none}
+h2{font-size:17px;font-weight:600;margin:0 4px 12px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.act{min-height:68px;border-radius:16px;border:2px solid var(--c);display:flex;align-items:center;gap:10px;padding:8px 14px;text-align:left}
+.act svg{width:24px;height:24px}
+.act b,.act small{display:block}
+.act b{font-size:16px;font-weight:600;line-height:1.25}
+.act small{font-size:13px}
+.act.period{--c:var(--pink);--on:var(--on-pink)} .act.med{--c:var(--purple);--on:var(--on-purple)}
+.act[aria-pressed=true]{background:var(--c);color:var(--on)}
+.act:disabled{opacity:.4;cursor:default}
+.note{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px}
+@media (max-width:350px){.act{padding:8px 10px;gap:8px}.act b{font-size:14.5px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="note" id="note" role="alert" hidden></p>
+  <header>
+    <h1 id="month" aria-live="polite"></h1>
+    <button class="today" id="goToday" type="button">Today</button>
+    <button class="nav" id="prev" type="button" aria-label="Previous month"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="nav" id="next" type="button" aria-label="Next month"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </header>
+  <div class="days" id="days" aria-hidden="true"></div>
+  <div class="grid" id="grid"></div>
+  <div class="gap"></div>
+  <section class="panel" aria-label="Log for the selected day">
+    <h2 id="picked" aria-live="polite"></h2>
+    <div class="acts">
+      <button class="act period" id="period" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4 5 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3z"/></svg><span><b>Period</b><small></small></span></button>
+      <button class="act med" id="med" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l4 4M19 5l-3 3M12.500 5.500l6 6M15 9l-8 8H4.500L3 21M4.500 17l0 2.500H7L15 11.500M5.500 15.500L14 7"/></svg><span><b>Tirzepatide</b><small></small></span></button>
+    </div>
+  </section>
+</div>
+<script>
+// Calendar and logging rules, written in Blood (core/cyclelog.blood). core/build.sh fills this in.
+const CORE_WASM = "AGFzbQEAAAABGgVgAABgAAF/YAJ/fwBgA39/fwF/YAJ/fwF/Aw0MAAECAgMEBAMDBAQEBAUBcAEBAQUDAQARBgkBfwFBgIDAAAsHhgEJBm1lbW9yeQIAEV9fd2FzbV9jYWxsX2N0b3JzAAAVX19ibG9vZF9sYXN0X3RyYXBfcHRyAAEKY2xfY2FuX2xvZwAGDGNsX2NlbGxfZGF0ZQAHDWNsX2RheV9udW1iZXIACAZjbF9oYXMACQljbF90b2dnbGUACgxjbF93ZWVrX3Jvd3MACwrqBgwCAAsHAEGAgMAACzEAQQBBATYCgIBAQQAgATYChIBAQQAgADYCiIBAQQBBADYCjIBAQQBBAjYCkIBAAAALMQBBAEECNgKAgEBBACABNgKEgEBBACAANgKIgEBBAEEANgKMgEBBAEECNgKQgEAAAAuoAgICfwF+AkACQAJAAkACQAJAAkACQAJAAkACQCABQQJNDQAgACEDDAELIABBf2oiAyAASw0BCyABQQlqIgAgAUkNASAAQQxwIQQgA61C7QJ+IgVCIIinDQIgBaciACADQQJ2aiIBIABJDQMgASADQeQAbmsiACABSw0EIAAgA0GQA25qIgMgAEkNBSADIARBmQFsQQJqQQVuaiIBIANJDQYgASACaiIDIAFJDQcgA0F/aiIBIANLDQggAQ8LQZuUm4UFQQUQAgALQZuUm4UFQQsQAgALQZuUm4UFQRUQAgALQZuUm4UFQRQQAgALQZuUm4UFQRMQAgALQZuUm4UFQRIQAgALQZuUm4UFQREQAgALQZuUm4UFQRAQAgALQZuUm4UFQQ8QAgALcAECfwJAAkACQAJAIAFBDEcNAEEBIQIgAEEBaiIDDQFBg9PIlgJBBhACAAsgAUEBaiICRQ0BIAAhAwsgAyACQQEQBCICIAAgAUEBEARrIgEgAksNASABDwtBg9PIlgJBDRACAAtBg9PIlgJBERACAAsHACAAIAFNC2sBA38CQAJAIAAgAUEBEAQiA0EDaiIEIANJDQBBACEFAkAgBEEHcCIDIAJLDQAgAyAAIAEQBWoiASADSQ0CIAEgAk0NACACIANrQQFqIQULIAUPC0HH3L+lBkEBEAIAC0HbpbzfAUENEAIACwoAIAAgASACEAQLHAACQCABDQBBlqqexQdBAhADAAsgACABbkEBcQtYAAJAAkAgAUUNAAJAAkAgACABbkEBcUUNACAAIAFrIgEgAE0NAUHhzsQ9QQQQAgALIAAgAWoiASAASQ0CCyABDwtBlqqexQdBAhADAAtB4c7EPUEHEAIAC2kBAn8CQAJAAkAgACABQQEQBCICQQNqIgMgAkkNACADQQdwIgIgACABEAVqIgEgAkkNASABQQZqIgAgAUkNAiAAQQduDwtBx9y/pQZBARACAAtBgr/m1QdBAhACAAtBgr/m1QdBARACAAs=";
+
+const KEY = 'cycle-log-v1', PERIOD = 1, MED = 2, MIN_YEAR = 2000;
+const $ = id => document.getElementById(id);
+const iso = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+const icon = id => $(id).querySelector('svg').cloneNode(true);
+
+let core, log = {}, today, view, picked;
+
+function now() { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }; }
+function num(x) { return core.cl_day_number(x.y, x.m, x.d) >>> 0; }
+function marksOn(x) { return log[iso(x.y, x.m, x.d)] || 0; }
+function say(text) { $('note').textContent = text; $('note').hidden = !text; }
+
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    const saved = JSON.parse(raw || '{}');
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw 0;
+    log = {};
+    for (const [k, v] of Object.entries(saved)) if (/^\d{4}-\d\d-\d\d$/.test(k) && [1, 2, 3].includes(v)) log[k] = v;
+  } catch (e) {
+    log = {};
+    if (raw) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (e2) {} }
+    say(raw ? 'Your saved log could not be read. A copy was kept on this phone.' : 'This browser is blocking storage, so logs will not be saved.');
+  }
+}
+
+function toggle(kind) {
+  load();                                    // pick up changes from another open copy first
+  const key = iso(picked.y, picked.m, picked.d), before = log[key] || 0;
+  const after = core.cl_toggle(before, kind);
+  if (after) log[key] = after; else delete log[key];
+  try {
+    localStorage.setItem(KEY, JSON.stringify(log));
+    say('');
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch (e) {
+    if (before) log[key] = before; else delete log[key];
+    say('That did not save. Your phone may be out of space, or the browser is blocking storage.');
+  }
+  render();
+}
+
+function show(y, m) {
+  view = { y, m };
+  picked = y === today.y && m === today.m ? today : null;
+  render();
+}
+function step(n) { const i = view.y * 12 + view.m - 1 + n; show(Math.floor(i / 12), i % 12 + 1); }
+
+function describe(marks) {
+  const on = [];
+  if (core.cl_has(marks, PERIOD)) on.push('period');
+  if (core.cl_has(marks, MED)) on.push('Tirzepatide');
+  return on.length ? ', ' + on.join(' and ') + ' logged' : '';
+}
+
+function render() {
+  const { y, m } = view, t = num(today), focused = document.activeElement && document.activeElement.dataset.d;
+  $('month').textContent = new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('goToday').hidden = y === today.y && m === today.m;
+  $('prev').disabled = y === MIN_YEAR && m === 1;
+  $('next').disabled = y === today.y + 1 && m === 12;
+
+  const cells = [];
+  for (let i = 0; i < core.cl_week_rows(y, m) * 7; i++) {
+    const d = core.cl_cell_date(y, m, i);
+    if (!d) { cells.push(document.createElement('i')); continue; }
+    const day = { y, m, d }, marks = marksOn(day), p = core.cl_has(marks, PERIOD), med = core.cl_has(marks, MED);
+    const b = document.createElement('button'), n = document.createElement('span');
+    b.type = 'button'; b.dataset.d = d; n.textContent = d; b.append(n);
+    if (p || med) b.append(icon(med ? 'med' : 'period'));
+    b.className = 'day' + (p ? ' p' : '') + (med ? ' m' : '') + (num(day) === t ? ' now' : '') + (core.cl_can_log(num(day), t) ? '' : ' future');
+    b.setAttribute('aria-pressed', !!picked && picked.y === y && picked.m === m && picked.d === d);
+    b.setAttribute('aria-label', new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + describe(marks));
+    b.onclick = () => { picked = day; render(); };
+    cells.push(b);
+  }
+  $('grid').replaceChildren(...cells);
+  if (focused) { const b = $('grid').querySelector('[data-d="' + focused + '"]'); if (b) b.focus({ preventScroll: true }); }
+
+  const open = !!picked && !!core.cl_can_log(num(picked), t), marks = picked ? marksOn(picked) : 0;
+  $('picked').textContent = !picked ? 'Tap a day to log it'
+    : (num(picked) === t ? 'Today, ' : '') + new Date(picked.y, picked.m - 1, picked.d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + (open ? '' : ' is still ahead');
+  for (const [id, kind] of [['period', PERIOD], ['med', MED]]) {
+    const on = !!core.cl_has(marks, kind);
+    $(id).disabled = !open && !on;
+    $(id).setAttribute('aria-pressed', on);
+    $(id).querySelector('small').textContent = on ? 'Logged' : 'Tap to log';
+  }
+}
+
+function newDay() {
+  const t = now();
+  if (iso(t.y, t.m, t.d) === iso(today.y, today.m, today.d)) return false;
+  today = t; show(t.y, t.m); return true;
+}
+
+async function start() {
+  const bytes = Uint8Array.from(atob(CORE_WASM), c => c.charCodeAt(0));
+  core = (await WebAssembly.instantiate(bytes, {})).instance.exports;
+  if (core.__wasm_call_ctors) core.__wasm_call_ctors();
+  $('days').replaceChildren(...[...Array(7)].map((_, i) => {
+    const s = document.createElement('span');
+    s.textContent = new Date(2023, 0, 1 + i).toLocaleDateString(undefined, { weekday: 'short' });
+    return s;
+  }));
+  today = now(); load(); show(today.y, today.m);
+  $('prev').onclick = () => step(-1);
+  $('next').onclick = () => step(1);
+  $('goToday').onclick = () => show(today.y, today.m);
+  $('period').onclick = () => toggle(PERIOD);
+  $('med').onclick = () => toggle(MED);
+  addEventListener('storage', e => { if (e.key === KEY) { load(); render(); } });
+  // An installed app can stay open for days, so check the date whenever it comes back.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
+  setInterval(newDay, 60000);
+}
+start().catch(() => say('This browser could not start the calendar. Try updating Chrome.'));
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+Package {
+    name: "cyclelog"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["cl_*"]
+    }
+}

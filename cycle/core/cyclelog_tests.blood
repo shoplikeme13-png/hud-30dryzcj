@@ -1,0 +1,51 @@
+namespace cyclelog
+
+test "weekdays match known dates" {
+    assert weekday(day_number(1970, 1, 1)) == 4
+    assert weekday(day_number(2000, 2, 29)) == 2
+    assert weekday(day_number(2027, 1, 1)) == 5
+}
+
+test "day numbers are consecutive across month and year ends" {
+    assert day_number(2027, 1, 1) - day_number(2026, 12, 31) == 1
+    assert day_number(2028, 3, 1) - day_number(2028, 2, 28) == 2
+    assert day_number(2027, 3, 1) - day_number(2027, 2, 28) == 1
+}
+
+test "month lengths follow leap year rules" {
+    assert month_length(2027, 2) == 28
+    assert month_length(2028, 2) == 29
+    assert month_length(2100, 2) == 28
+    assert month_length(2000, 2) == 29
+    assert month_length(2027, 4) == 30
+    assert month_length(2026, 12) == 31
+}
+
+test "calendar cells start on the right weekday" {
+    assert cell_date(2027, 1, 4) == 0
+    assert cell_date(2027, 1, 5) == 1
+    assert cell_date(2027, 1, 35) == 31
+    assert cell_date(2027, 1, 36) == 0
+}
+
+test "months take four to six rows" {
+    assert week_rows(2026, 2) == 4
+    assert week_rows(2027, 2) == 5
+    assert week_rows(2027, 1) == 6
+}
+
+test "future days cannot be logged" {
+    let today = day_number(2027, 1, 1)
+    assert can_log(today, today)
+    assert can_log(today - 400, today)
+    assert !can_log(today + 1, today)
+}
+
+test "period and medicine toggle independently" {
+    let period = toggle(0, PERIOD)
+    let both = toggle(period, MEDICINE)
+    assert has(both, PERIOD) && has(both, MEDICINE)
+    assert toggle(both, PERIOD) == MEDICINE
+    assert toggle(both, MEDICINE) == PERIOD
+    assert toggle(period, PERIOD) == 0
+}
