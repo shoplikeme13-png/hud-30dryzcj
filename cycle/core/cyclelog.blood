@@ -51,6 +51,11 @@ pub fn toggle(marks: u32, kind: u32) -> u32 {
     if has(marks, kind) { marks - kind } else { marks + kind }
 }
 
+/// Whether a weight in tenths of a pound is believable: 50.0 to 999.9 lb. Catches typing slips.
+pub fn weight_ok(tenths: u32) -> bool {
+    tenths >= 500 && tenths <= 9999
+}
+
 @export("cl_day_number")
 pub fn export_day_number(year: u32, month: u32, day: u32) -> u32 {
     day_number(year, month, day)
@@ -79,4 +84,9 @@ pub fn export_has(marks: u32, kind: u32) -> bool {
 @export("cl_toggle")
 pub fn export_toggle(marks: u32, kind: u32) -> u32 {
     toggle(marks, kind)
+}
+
+@export("cl_weight_ok")
+pub fn export_weight_ok(tenths: u32) -> bool {
+    weight_ok(tenths)
 }

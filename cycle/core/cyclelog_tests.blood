@@ -49,3 +49,9 @@ test "period and medicine toggle independently" {
     assert toggle(both, MEDICINE) == PERIOD
     assert toggle(period, PERIOD) == 0
 }
+
+test "weights outside 50 to 999.9 pounds are refused" {
+    assert weight_ok(1824)
+    assert weight_ok(500) && weight_ok(9999)
+    assert !weight_ok(0) && !weight_ok(499) && !weight_ok(10000)
+}

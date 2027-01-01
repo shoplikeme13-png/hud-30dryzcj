@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Cycle Log</title>
 <meta name="robots" content="noindex, nofollow, noarchive">
 <!-- Nothing may be sent anywhere: the page can only talk to the site it was loaded from. -->
@@ -38,14 +38,15 @@ h1{font-size:24px;font-weight:700;margin:0 auto 0 4px;letter-spacing:-.01em}
 .nav:active,.today:active{background:var(--cell)}
 .days,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .days{margin-bottom:6px;text-align:center;font-size:13px;color:var(--muted)}
-.day{height:56px;border-radius:12px;background:var(--cell);display:grid;grid-template-rows:1fr 1fr;place-items:center;
+.day{height:64px;padding:3px 0;border-radius:12px;background:var(--cell);display:grid;grid-template-rows:24px 17px 17px;place-items:center;
   font-size:16px;font-variant-numeric:tabular-nums;position:relative}
-.day svg{width:15px;height:15px;margin-top:-4px}
+.day svg{width:15px;height:15px;grid-row:2}
+.day em{grid-row:3;font-style:normal;font-size:12px;font-weight:500;line-height:1}
 .day.future{background:none;color:var(--muted)}
 .day.p{background:var(--pink);color:var(--on-pink);font-weight:600}
 .day.m{background:var(--purple);color:var(--on-purple);font-weight:600}
-.day.p.m{background:linear-gradient(var(--pink) 50%,var(--purple) 50%);color:var(--on-pink)}
-.day.p.m svg{color:var(--on-purple);margin-top:0}
+.day.p.m{background:linear-gradient(var(--pink) 27px,var(--purple) 27px);color:var(--on-pink)}
+.day.p.m svg,.day.p.m em{color:var(--on-purple)}
 .day.now span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:700}
 .day[aria-pressed=true]{outline:3px solid var(--fg);outline-offset:1px;z-index:1}
 .panel{position:sticky;bottom:0;margin:auto -14px 0;padding:16px 14px calc(env(safe-area-inset-bottom,0px) + 16px);
@@ -61,6 +62,13 @@ h2{font-size:17px;font-weight:600;margin:0 4px 12px}
 .act.period{--c:var(--pink);--on:var(--on-pink)} .act.med{--c:var(--purple);--on:var(--on-purple)}
 .act[aria-pressed=true]{background:var(--c);color:var(--on)}
 .act:disabled{opacity:.4;cursor:default}
+.weight{display:flex;align-items:center;gap:10px;margin:12px 0 0 4px}
+.weight label{font-weight:600;margin-right:auto}
+.weight input{width:96px;height:48px;padding:0 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;font:inherit;font-variant-numeric:tabular-nums;text-align:right}
+.weight input:disabled{opacity:.4}
+.save{min-width:84px;height:48px;padding:0 14px;border-radius:12px;background:var(--fg);color:var(--panel);font-weight:600}
+.save:disabled{background:var(--cell);color:var(--muted);cursor:default}
+.err{margin:8px 4px 0;font-size:14px}
 .note{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px}
 @media (max-width:350px){.act{padding:8px 10px;gap:8px}.act b{font-size:14.5px}}
 </style>
@@ -83,53 +91,104 @@ h2{font-size:17px;font-weight:600;margin:0 4px 12px}
       <button class="act period" id="period" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4 5 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 8 12 3z"/></svg><span><b>Period</b><small></small></span></button>
       <button class="act med" id="med" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l4 4M19 5l-3 3M12.500 5.500l6 6M15 9l-8 8H4.500L3 21M4.500 17l0 2.500H7L15 11.500M5.500 15.500L14 7"/></svg><span><b>Tirzepatide</b><small></small></span></button>
     </div>
+    <div class="weight">
+      <label for="lb">Weight</label>
+      <input id="lb" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="6" aria-describedby="lbErr"><span>lb</span>
+      <button class="save" id="save" type="button">Save</button>
+    </div>
+    <p class="err" id="lbErr" role="alert" hidden></p>
   </section>
 </div>
 <script>
 // Calendar and logging rules, written in Blood (core/cyclelog.blood). core/build.sh fills this in.
-const CORE_WASM = "AGFzbQEAAAABGgVgAABgAAF/YAJ/fwBgA39/fwF/YAJ/fwF/Aw0MAAECAgMEBAMDBAQEBAUBcAEBAQUDAQARBgkBfwFBgIDAAAsHhgEJBm1lbW9yeQIAEV9fd2FzbV9jYWxsX2N0b3JzAAAVX19ibG9vZF9sYXN0X3RyYXBfcHRyAAEKY2xfY2FuX2xvZwAGDGNsX2NlbGxfZGF0ZQAHDWNsX2RheV9udW1iZXIACAZjbF9oYXMACQljbF90b2dnbGUACgxjbF93ZWVrX3Jvd3MACwrqBgwCAAsHAEGAgMAACzEAQQBBATYCgIBAQQAgATYChIBAQQAgADYCiIBAQQBBADYCjIBAQQBBAjYCkIBAAAALMQBBAEECNgKAgEBBACABNgKEgEBBACAANgKIgEBBAEEANgKMgEBBAEECNgKQgEAAAAuoAgICfwF+AkACQAJAAkACQAJAAkACQAJAAkACQCABQQJNDQAgACEDDAELIABBf2oiAyAASw0BCyABQQlqIgAgAUkNASAAQQxwIQQgA61C7QJ+IgVCIIinDQIgBaciACADQQJ2aiIBIABJDQMgASADQeQAbmsiACABSw0EIAAgA0GQA25qIgMgAEkNBSADIARBmQFsQQJqQQVuaiIBIANJDQYgASACaiIDIAFJDQcgA0F/aiIBIANLDQggAQ8LQZuUm4UFQQUQAgALQZuUm4UFQQsQAgALQZuUm4UFQRUQAgALQZuUm4UFQRQQAgALQZuUm4UFQRMQAgALQZuUm4UFQRIQAgALQZuUm4UFQREQAgALQZuUm4UFQRAQAgALQZuUm4UFQQ8QAgALcAECfwJAAkACQAJAIAFBDEcNAEEBIQIgAEEBaiIDDQFBg9PIlgJBBhACAAsgAUEBaiICRQ0BIAAhAwsgAyACQQEQBCICIAAgAUEBEARrIgEgAksNASABDwtBg9PIlgJBDRACAAtBg9PIlgJBERACAAsHACAAIAFNC2sBA38CQAJAIAAgAUEBEAQiA0EDaiIEIANJDQBBACEFAkAgBEEHcCIDIAJLDQAgAyAAIAEQBWoiASADSQ0CIAEgAk0NACACIANrQQFqIQULIAUPC0HH3L+lBkEBEAIAC0HbpbzfAUENEAIACwoAIAAgASACEAQLHAACQCABDQBBlqqexQdBAhADAAsgACABbkEBcQtYAAJAAkAgAUUNAAJAAkAgACABbkEBcUUNACAAIAFrIgEgAE0NAUHhzsQ9QQQQAgALIAAgAWoiASAASQ0CCyABDwtBlqqexQdBAhADAAtB4c7EPUEHEAIAC2kBAn8CQAJAAkAgACABQQEQBCICQQNqIgMgAkkNACADQQdwIgIgACABEAVqIgEgAkkNASABQQZqIgAgAUkNAiAAQQduDwtBx9y/pQZBARACAAtBgr/m1QdBAhACAAtBgr/m1QdBARACAAs=";
+const CORE_WASM = "AGFzbQEAAAABHwZgAABgAAF/YAJ/fwBgA39/fwF/YAJ/fwF/YAF/AX8DDg0AAQICAwQEAwMEBAQFBAUBcAEBAQUDAQARBgkBfwFBgIDAAAsHlQEKBm1lbW9yeQIAEV9fd2FzbV9jYWxsX2N0b3JzAAAVX19ibG9vZF9sYXN0X3RyYXBfcHRyAAEKY2xfY2FuX2xvZwAGDGNsX2NlbGxfZGF0ZQAHDWNsX2RheV9udW1iZXIACAZjbF9oYXMACQljbF90b2dnbGUACgxjbF93ZWVrX3Jvd3MACwxjbF93ZWlnaHRfb2sADAr4Bg0CAAsHAEGAgMAACzEAQQBBATYCgIBAQQAgATYChIBAQQAgADYCiIBAQQBBADYCjIBAQQBBAjYCkIBAAAALMQBBAEECNgKAgEBBACABNgKEgEBBACAANgKIgEBBAEEANgKMgEBBAEECNgKQgEAAAAuoAgICfwF+AkACQAJAAkACQAJAAkACQAJAAkACQCABQQJNDQAgACEDDAELIABBf2oiAyAASw0BCyABQQlqIgAgAUkNASAAQQxwIQQgA61C7QJ+IgVCIIinDQIgBaciACADQQJ2aiIBIABJDQMgASADQeQAbmsiACABSw0EIAAgA0GQA25qIgMgAEkNBSADIARBmQFsQQJqQQVuaiIBIANJDQYgASACaiIDIAFJDQcgA0F/aiIBIANLDQggAQ8LQZuUm4UFQQUQAgALQZuUm4UFQQsQAgALQZuUm4UFQRUQAgALQZuUm4UFQRQQAgALQZuUm4UFQRMQAgALQZuUm4UFQRIQAgALQZuUm4UFQREQAgALQZuUm4UFQRAQAgALQZuUm4UFQQ8QAgALcAECfwJAAkACQAJAIAFBDEcNAEEBIQIgAEEBaiIDDQFBg9PIlgJBBhACAAsgAUEBaiICRQ0BIAAhAwsgAyACQQEQBCICIAAgAUEBEARrIgEgAksNASABDwtBg9PIlgJBDRACAAtBg9PIlgJBERACAAsHACAAIAFNC2sBA38CQAJAIAAgAUEBEAQiA0EDaiIEIANJDQBBACEFAkAgBEEHcCIDIAJLDQAgAyAAIAEQBWoiASADSQ0CIAEgAk0NACACIANrQQFqIQULIAUPC0HH3L+lBkEBEAIAC0HbpbzfAUENEAIACwoAIAAgASACEAQLHAACQCABDQBBlqqexQdBAhADAAsgACABbkEBcQtYAAJAAkAgAUUNAAJAAkAgACABbkEBcUUNACAAIAFrIgEgAE0NAUHhzsQ9QQQQAgALIAAgAWoiASAASQ0CCyABDwtBlqqexQdBAhADAAtB4c7EPUEHEAIAC2kBAn8CQAJAAkAgACABQQEQBCICQQNqIgMgAkkNACADQQdwIgIgACABEAVqIgEgAkkNASABQQZqIgAgAUkNAiAAQQduDwtBx9y/pQZBARACAAtBgr/m1QdBAhACAAtBgr/m1QdBARACAAsNACAAQYx8akGcygBJCw==";
 
-const KEY = 'cycle-log-v1', PERIOD = 1, MED = 2, MIN_YEAR = 2000;
+const KEY = 'cycle-log-v1', WEIGHT_KEY = 'cycle-log-weight-v1', PERIOD = 1, MED = 2, MIN_YEAR = 2000;
 const $ = id => document.getElementById(id);
 const iso = (y, m, d) => y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
 const icon = id => $(id).querySelector('svg').cloneNode(true);
 
-let core, log = {}, today, view, picked;
+let core, log = {}, weights = {}, today, view, picked, editing;   // weights are in tenths of a pound
 
 function now() { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() }; }
 function num(x) { return core.cl_day_number(x.y, x.m, x.d) >>> 0; }
 function marksOn(x) { return log[iso(x.y, x.m, x.d)] || 0; }
 function say(text) { $('note').textContent = text; $('note').hidden = !text; }
 
-function load() {
-  let raw = null;
+function read(key, valid) {
+  let raw = null; const out = {};
   try {
-    raw = localStorage.getItem(KEY);
+    raw = localStorage.getItem(key);
     const saved = JSON.parse(raw || '{}');
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw 0;
-    log = {};
-    for (const [k, v] of Object.entries(saved)) if (/^\d{4}-\d\d-\d\d$/.test(k) && [1, 2, 3].includes(v)) log[k] = v;
+    for (const [k, v] of Object.entries(saved)) if (/^\d{4}-\d\d-\d\d$/.test(k) && valid(v)) out[k] = v;
   } catch (e) {
-    log = {};
-    if (raw) { try { localStorage.setItem(KEY + '-damaged', raw); } catch (e2) {} }
-    say(raw ? 'Your saved log could not be read. A copy was kept on this phone.' : 'This browser is blocking storage, so logs will not be saved.');
+    if (raw) { try { localStorage.setItem(key + '-damaged', raw); } catch (e2) {} }
+    say(raw ? 'Some saved entries could not be read. A copy was kept on this phone.' : 'This browser is blocking storage, so logs will not be saved.');
   }
+  return out;
+}
+
+function load() {
+  log = read(KEY, v => [1, 2, 3].includes(v));
+  weights = read(WEIGHT_KEY, v => Number.isInteger(v) && v > 0 && !!core.cl_weight_ok(v));
+}
+
+// Sets one day's entry (or removes it when value is 0) and saves. Returns false if it did not save.
+function store(key, entries, value) {
+  const day = iso(picked.y, picked.m, picked.d), before = entries[day];
+  if (value) entries[day] = value; else delete entries[day];
+  try {
+    localStorage.setItem(key, JSON.stringify(entries));
+  } catch (e) {
+    if (before) entries[day] = before; else delete entries[day];
+    say('That did not save. Your phone may be out of space, or the browser is blocking storage.');
+    return false;
+  }
+  say('');
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  return true;
 }
 
 function toggle(kind) {
   load();                                    // pick up changes from another open copy first
-  const key = iso(picked.y, picked.m, picked.d), before = log[key] || 0;
-  const after = core.cl_toggle(before, kind);
-  if (after) log[key] = after; else delete log[key];
-  try {
-    localStorage.setItem(KEY, JSON.stringify(log));
-    say('');
-    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  } catch (e) {
-    if (before) log[key] = before; else delete log[key];
-    say('That did not save. Your phone may be out of space, or the browser is blocking storage.');
-  }
+  store(KEY, log, core.cl_toggle(marksOn(picked), kind));
   render();
+}
+
+function weightOn(x) { return weights[iso(x.y, x.m, x.d)] || 0; }
+function pounds(tenths) { return (tenths / 10).toFixed(1); }
+
+// Tenths of a pound, 0 for an empty box, or null when it is not a usable weight.
+function typed() {
+  const text = $('lb').value.trim().replace(',', '.');
+  if (!text) return 0;
+  if (!/^\d{1,4}(\.\d?)?$/.test(text)) return null;
+  const tenths = Math.round(parseFloat(text) * 10);
+  return core.cl_weight_ok(tenths) ? tenths : null;
+}
+
+function saveWeight() {
+  if ($('save').disabled) return;
+  const value = typed();
+  if (value === null) {
+    $('lbErr').textContent = 'Enter a weight from 50 to 999.9, with one decimal at most.';
+    $('lbErr').hidden = false; $('lb').focus(); return;
+  }
+  load();
+  if (store(WEIGHT_KEY, weights, value)) { editing = null; $('lb').blur(); }
+  render();
+}
+
+function renderWeight(open) {
+  const day = picked ? iso(picked.y, picked.m, picked.d) : '', saved = picked ? weightOn(picked) : 0;
+  if (editing !== day) {                     // keep a half-typed weight unless the day changed
+    editing = day; $('lb').value = saved ? pounds(saved) : ''; $('lbErr').hidden = true;
+  }
+  const value = typed();
+  $('lb').disabled = !open && !saved;
+  $('save').disabled = value === saved;
+  $('save').textContent = value === saved && saved ? 'Saved' : value === 0 && saved ? 'Remove' : 'Save';
 }
 
 function show(y, m) {
@@ -161,9 +220,11 @@ function render() {
     const b = document.createElement('button'), n = document.createElement('span');
     b.type = 'button'; b.dataset.d = d; n.textContent = d; b.append(n);
     if (p || med) b.append(icon(med ? 'med' : 'period'));
+    const lb = weightOn(day);
+    if (lb) { const w = document.createElement('em'); w.textContent = pounds(lb); b.append(w); }
     b.className = 'day' + (p ? ' p' : '') + (med ? ' m' : '') + (num(day) === t ? ' now' : '') + (core.cl_can_log(num(day), t) ? '' : ' future');
     b.setAttribute('aria-pressed', !!picked && picked.y === y && picked.m === m && picked.d === d);
-    b.setAttribute('aria-label', new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + describe(marks));
+    b.setAttribute('aria-label', new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + describe(marks) + (lb ? ', ' + pounds(lb) + ' pounds' : ''));
     b.onclick = () => { picked = day; render(); };
     cells.push(b);
   }
@@ -179,6 +240,7 @@ function render() {
     $(id).setAttribute('aria-pressed', on);
     $(id).querySelector('small').textContent = on ? 'Logged' : 'Tap to log';
   }
+  renderWeight(open);
 }
 
 function newDay() {
@@ -202,7 +264,10 @@ async function start() {
   $('goToday').onclick = () => show(today.y, today.m);
   $('period').onclick = () => toggle(PERIOD);
   $('med').onclick = () => toggle(MED);
-  addEventListener('storage', e => { if (e.key === KEY) { load(); render(); } });
+  $('save').onclick = saveWeight;
+  $('lb').oninput = () => { $('lbErr').hidden = true; render(); };
+  $('lb').onkeydown = e => { if (e.key === 'Enter') saveWeight(); };
+  addEventListener('storage', e => { if (e.key === KEY || e.key === WEIGHT_KEY) { load(); render(); } });
   // An installed app can stay open for days, so check the date whenever it comes back.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
   setInterval(newDay, 60000);
